@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EARTH POS | D.A.E. System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f4f6f8; --card: #ffffff; --primary: #6c5ce7; --success: #27ae60;
+            --danger: #eb4d4b; --warning: #f0932b; --text: #2d3436; --shadow: 0 4px 20px rgba(0,0,0,0.1);
+            --m1000: #8b5a2b; --m500: #8e44ad; --m100: #e74c3c; --m50: #3498db;
+            --m20: #27ae60; --m10: #f1c40f; --m5: #e67e22; --m1: #95a5a6;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Kanit', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; justify-content: center; height: 100vh; overflow: hidden; padding: 10px; }
+        .pos-container { width: 100%; max-width: 380px; height: 100%; display: flex; flex-direction: column; gap: 8px; }
+        .glass-card { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); text-align: center; }
+        .total-display { font-size: 36px; font-weight: 600; color: var(--primary); margin: 5px 0; }
+        .sub-label { font-size: 10px; color: #7f8c8d; text-transform: uppercase; display: block; margin-bottom: 2px; font-weight: 600; }
+        .status-bar { display: flex; justify-content: space-between; align-items: center; background: #f8f9ff; padding: 10px 15px; border-radius: 12px; border: 1px solid #e0e7ff; margin-top: 5px; }
+        .timer-text { font-size: 13px; font-weight: 600; color: #1e272e; border: 1px solid #ddd; padding: 2px 12px; border-radius: 20px; background: #fff; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 5px; }
+        .money-pill { background: #fff; border: 1px solid #f0f0f0; border-radius: 10px; padding: 6px 0; }
+        .money-pill label { font-size: 10px; color: #aaa; display: block; }
+        .money-pill span { font-size: 14px; font-weight: 600; }
+        .main-input { width: 100%; padding: 12px; font-size: 28px; border-radius: 15px; border: 2px solid #ddd; background: #fff; text-align: center; font-family: 'Kanit'; outline: none; color: var(--primary); font-weight: 600; }
+        .mini-input { width: 100%; padding: 8px 2px; text-align: center; border-radius: 8px; border: 1px solid #ccc; font-family: 'Kanit'; font-size: 16px; font-weight: 600; }
+        .btn { width: 100%; padding: 14px; border-radius: 16px; border: none; font-family: 'Kanit'; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: #fff; }
+        .btn-success { background: #27ae60; color: #fff; }
+        .btn-danger { background: #eb4d4b; color: #fff; }
+        .btn-disabled { background: #d1d8e0; color: #7f8c8d; cursor: not-allowed; }
+        .btn-ghost { background: #fff; color: #777; border: 1px solid #eee; font-size: 14px; padding: 10px; border-radius: 12px; margin-top: 5px; }
+        .btn-close-shift { background: #fff; border: 1.5px solid var(--danger); color: var(--danger); font-size: 14px; padding: 12px; margin-top: auto; border-radius: 16px; }
+        .modal { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(8px); }
+        .modal-content { background: #fff; width: 90%; max-width: 340px; border-radius: 24px; padding: 25px; text-align: center; max-height: 85vh; overflow-y: auto; }
+        .history-box { background: #fff; border: 1.5px solid #eee; border-radius: 15px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .change-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #fff; border-radius: 15px; margin-bottom: 8px; border: 1px solid #eee; border-left: 6px solid; }
+    </style>
+</head>
+<body>
+
+<div class="pos-container">
+    <div class="glass-card">
+        <span class="sub-label">ยอดขายที่ต้องส่ง (สุทธิ)</span>
+        <div class="total-display">฿ <span id="ui-grand-total">0</span></div>
+        <div class="status-bar">
+            <div>
+                <span class="sub-label" style="display:inline">เงินทั้งหมดในเก๊ะ:</span>
+                <span style="font-weight:600; color:var(--success)">฿ <span id="ui-drawer-total">0</span></span>
+            </div>
+            <div class="timer-text" id="ui-countdown">--:--:--</div>
+        </div>
+    </div>
+
+    <div class="glass-card">
+        <span class="sub-label" style="text-align:left">รายละเอียดเงินในเก๊ะ</span>
+        <div class="grid-4" id="stock-display"></div>
+    </div>
+
+    <div class="glass-card" style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+        <input type="number" id="input-price" class="main-input" placeholder="0.00" oninput="calculate()" inputmode="decimal">
+        <div class="grid-4" id="receive-inputs"></div>
+        <button id="btn-save" class="btn btn-disabled" style="margin-top:10px" onclick="openChangeModal()">🔒 บันทึกขาย</button>
+        <button class="btn-ghost" onclick="openHistory()">🕒 ประวัติการขาย</button>
+    </div>
+
+    <button class="btn btn-close-shift" onclick="askCloseShift()">🏁 ปิดกะและตรวจสอบยอดขาย</button>
+</div>
+
+<div id="modal-change" class="modal">
+    <div class="modal-content">
+        <div style="font-size:14px; color:#888;">💰 ทอนเงิน</div>
+        <div id="change-total-text" style="font-size:32px; font-weight:600; color:var(--primary); margin-bottom:15px;">฿0</div>
+        <div id="change-list-area"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:15px;">
+            <button class="btn btn-success" onclick="processSale()">ตกลง</button>
+            <button class="btn btn-danger" onclick="closeModal('modal-change')">ยกเลิก</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-report" class="modal">
+    <div class="modal-content">
+        <h3>📄 สรุปยอดขายกะนี้</h3>
+        <div style="text-align: left; background: #f9f9f9; padding: 15px; border-radius: 15px; margin-bottom: 20px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <span>ยอดขายในระบบ:</span> 
+                <span id="rpt-sales" style="font-weight:600">฿0</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <span>ยอดขายที่นับได้จริง:</span> 
+                <span id="rpt-actual" style="font-weight:600">฿0</span>
+            </div>
+            <hr>
+            <div style="display:flex; justify-content:space-between; font-weight:600; font-size:18px;">
+                <span>สถานะ:</span> 
+                <span id="rpt-diff">฿0</span>
+            </div>
+        </div>
+        <button class="btn btn-primary" onclick="resetAndStartNewShift()">เริ่มกะใหม่</button>
+    </div>
+</div>
+
+<div id="modal-audit" class="modal"><div class="modal-content">
+    <div style="font-weight:600; margin-bottom:15px; font-size:18px;">🔍 ตรวจสอบยอดขาย</div>
+    <div style="margin-bottom: 20px;">
+        <span class="sub-label">กรอกยอดขายที่นับได้จริง (ไม่รวมเงินทุน)</span>
+        <input type="number" id="audit-actual-sales" class="main-input" placeholder="0" inputmode="numeric" style="font-size: 32px; border-color: var(--primary);">
+    </div>
+    <button class="btn btn-danger" style="margin-top:10px;" onclick="confirmCloseShift()">สรุปยอดปิดกะ</button>
+    <button class="btn" style="background:#eee; margin-top:10px;" onclick="closeModal('modal-audit')">กลับ</button>
+</div></div>
+
+<div id="modal-setup" class="modal" style="display:flex;"><div class="modal-content">
+    <div style="font-weight:600; margin-bottom:10px;">🚀 ระบุเงินตั้งต้น (ทุน)</div>
+    <div id="float-display" style="font-size: 24px; color: var(--primary); margin-bottom: 10px;">฿ 0</div>
+    <div class="grid-4" id="setup-grid"></div>
+    <button class="btn btn-primary" onclick="startShift()" style="margin-top:15px;">เริ่มกะงาน</button>
+</div></div>
+
+<div id="modal-history" class="modal"><div class="modal-content">
+    <h3 style="margin-top:0">🕒 ประวัติ</h3><div id="history-container"></div>
+    <button class="btn" style="background:#eee; margin-top:15px;" onclick="closeModal('modal-history')">ปิด</button>
+</div></div>
+
+<script>
+    const moneyConfig = [
+        { id: 'm1000', v: 1000, n: '1000' }, { id: 'm500', v: 500, n: '500' },
+        { id: 'm100', v: 100, n: '100' }, { id: 'm50', v: 50, n: '50' },
+        { id: 'm20', v: 20, n: '20' }, { id: 'm10', v: 10, n: '10' },
+        { id: 'm5', v: 5, n: '5' }, { id: 'm1', v: 1, n: '1' }
+    ];
+    
+    let initialFloat = 0; 
+    let grandTotal = 0;   
+    let stock = {}; 
+    let history = []; 
+    let isShiftActive = false; 
+    let pendingData = null;
+
+    function init() {
+        const setupGrid = document.getElementById('setup-grid');
+        const receiveGrid = document.getElementById('receive-inputs');
+        const stockGrid = document.getElementById('stock-display');
+        
+        moneyConfig.forEach(m => {
+            setupGrid.innerHTML += `<div class="money-pill"><label>${m.n}</label><input type="number" class="mini-input setup-val" data-id="${m.id}" value="0" oninput="updateSetupFloat()" inputmode="numeric"></div>`;
+            receiveGrid.innerHTML += `<div class="money-pill"><label>${m.n}</label><input type="number" class="mini-input receive-val" data-id="${m.id}" oninput="calculate()" inputmode="numeric"></div>`;
+            stockGrid.innerHTML += `<div class="money-pill"><label>${m.n}</label><span id="disp_${m.id}">0</span></div>`;
+        });
+        setInterval(updateCountdown, 1000);
+    }
+
+    function updateSetupFloat() {
+        let total = 0;
+        document.querySelectorAll('.setup-val').forEach(el => {
+            total += (parseInt(el.value) || 0) * moneyConfig.find(m => m.id === el.dataset.id).v;
+        });
+        document.getElementById('float-display').innerText = `฿ ${total.toLocaleString()}`;
+    }
+
+    function startShift() {
+        initialFloat = 0;
+        document.querySelectorAll('.setup-val').forEach(el => {
+            let q = parseInt(el.value) || 0;
+            stock[el.dataset.id] = q;
+            initialFloat += (q * moneyConfig.find(m => m.id === el.dataset.id).v);
+        });
+        document.getElementById('modal-setup').style.display = 'none';
+        isShiftActive = true; 
+        updateDash();
+    }
+
+    function calculate() {
+        let price = Math.ceil(parseFloat(document.getElementById('input-price').value) || 0);
+        let receiveTotal = 0; let receiveMap = {};
+        document.querySelectorAll('.receive-val').forEach(el => {
+            let q = parseInt(el.value) || 0;
+            receiveTotal += q * moneyConfig.find(m => m.id === el.dataset.id).v;
+            receiveMap[el.dataset.id] = q;
+        });
+        const saveBtn = document.getElementById('btn-save');
+        if (price > 0 && receiveTotal >= price) {
+            let remain = receiveTotal - price;
+            let tempStock = {...stock};
+            for(let id in receiveMap) tempStock[id] = (tempStock[id] || 0) + receiveMap[id];
+            let changeList = [];
+            moneyConfig.forEach(m => {
+                let actual = Math.min(Math.floor(remain / m.v), tempStock[m.id]);
+                if (actual > 0) { changeList.push({ n: m.n, q: actual, id: m.id }); remain -= (actual * m.v); }
+            });
+            if (remain > 0) { saveBtn.className = "btn btn-disabled"; saveBtn.innerText = "❌ ทอนไม่พอ"; }
+            else { 
+                saveBtn.className = "btn btn-primary"; saveBtn.innerText = "💾 บันทึกขาย";
+                pendingData = { price, receiveMap, changeList, totalChange: receiveTotal - price, time: new Date().toLocaleTimeString('th-TH') };
+            }
+        } else { saveBtn.className = "btn btn-disabled"; saveBtn.innerText = "🔒 บันทึกขาย"; pendingData = null; }
+    }
+
+    function processSale() {
+        for(let id in pendingData.receiveMap) stock[id] = (stock[id] || 0) + pendingData.receiveMap[id];
+        pendingData.changeList.forEach(i => stock[i.id] -= i.q);
+        grandTotal += pendingData.price;
+        history.unshift({...pendingData});
+        document.querySelectorAll('.receive-val').forEach(el => el.value = '');
+        document.getElementById('input-price').value = '';
+        closeModal('modal-change'); 
+        updateDash();
+    }
+
+    function confirmCloseShift() {
+        // ดึงยอดที่น้องกรอกมาเทียบกับ grandTotal (ยอดขายในระบบ) ตรงๆ เลย
+        let actualSalesMeasured = parseFloat(document.getElementById('audit-actual-sales').value) || 0;
+        let diff = actualSalesMeasured - grandTotal;
+
+        document.getElementById('rpt-sales').innerText = `฿${grandTotal.toLocaleString()}`;
+        document.getElementById('rpt-actual').innerText = `฿${actualSalesMeasured.toLocaleString()}`;
+        const diffEl = document.getElementById('rpt-diff');
+        
+        if(diff === 0) { 
+            diffEl.innerText = "✅ ยอดตรง"; 
+            diffEl.style.color = "var(--success)"; 
+        } else if(diff > 0) { 
+            diffEl.innerText = `🚩 เกิน: +${diff.toLocaleString()}`; 
+            diffEl.style.color = "var(--warning)"; 
+        } else { 
+            diffEl.innerText = `❌ ซ็อต: ${diff.toLocaleString()}`; 
+            diffEl.style.color = "var(--danger)"; 
+        }
+        
+        closeModal('modal-audit');
+        document.getElementById('modal-report').style.display = 'flex';
+    }
+
+    function updateDash() {
+        let totalInDrawer = 0;
+        moneyConfig.forEach(m => {
+            totalInDrawer += ((stock[m.id] || 0) * m.v);
+            if(document.getElementById(`disp_${m.id}`)) document.getElementById(`disp_${m.id}`).innerText = stock[m.id] || 0;
+        });
+        document.getElementById('ui-grand-total').innerText = grandTotal.toLocaleString();
+        document.getElementById('ui-drawer-total').innerText = totalInDrawer.toLocaleString();
+    }
+
+    function resetAndStartNewShift() {
+        stock = {}; grandTotal = 0; initialFloat = 0; history = []; isShiftActive = false;
+        document.querySelectorAll('.mini-input').forEach(i => i.value = '');
+        document.getElementById('audit-actual-sales').value = '';
+        document.getElementById('float-display').innerText = "฿ 0";
+        updateDash(); 
+        closeModal('modal-report');
+        document.getElementById('modal-setup').style.display = 'flex';
+    }
+
+    function updateCountdown() {
+        if (!isShiftActive) return;
+        const now = new Date(); const end = new Date(); end.setHours(18, 10, 0);
+        if (now >= end) { document.getElementById('ui-countdown').innerText = "🚩 จบกะ"; return; }
+        const diff = end - now;
+        const h = Math.floor(diff / 3600000); const m = Math.floor((diff % 3600000) / 60000); const s = Math.floor((diff % 60000) / 1000);
+        document.getElementById('ui-countdown').innerText = `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function openChangeModal() {
+        if(!pendingData) return;
+        document.getElementById('change-total-text').innerText = `฿${pendingData.totalChange.toLocaleString()}`;
+        document.getElementById('change-list-area').innerHTML = pendingData.changeList.map(i => `<div class="change-row" style="border-left-color: var(--${i.id})"><div class="change-info">${i.n} บาท</div><div class="change-count">x ${i.q}</div></div>`).join('') || '✅ ไม่ต้องทอน';
+        document.getElementById('modal-change').style.display = 'flex';
+    }
+
+    function openHistory() {
+        document.getElementById('history-container').innerHTML = history.length ? history.map(h => `<div class="history-box"><span>⌚ ${h.time}</span><span style="font-weight:600">฿${h.price.toLocaleString()}</span></div>`).join('') : 'ไม่มีข้อมูล';
+        document.getElementById('modal-history').style.display = 'flex';
+    }
+
+    function askCloseShift() { document.getElementById('modal-audit').style.display='flex'; }
+    function closeModal(id) { document.getElementById(id).style.display='none'; }
+    init();
+</script>
+</body>
+</html>
